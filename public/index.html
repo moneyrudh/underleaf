@@ -27,9 +27,8 @@
         <button id="toggle-claude" class="ibtn on" aria-pressed="true" data-tip="Show or hide Claude · focus it with" data-key="LEADER 2" aria-label="Show or hide Claude">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 6.5 7 8 5 9.5M8.5 10h3" /></svg>
         </button>
-        <button id="help" class="ibtn" data-tip="Keyboard shortcuts" data-key="?" aria-label="Keyboard shortcuts">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6" /><path d="M6.4 6.3a1.7 1.7 0 1 1 2.4 1.6c-.5.3-.8.6-.8 1.2M8 11.2v.1" /></svg>
-        </button>
+        <!-- Always on screen: the one key to remember (it shows the main shortcuts, and how to see them all). -->
+        <button id="help" class="ghost shortcuts-btn" data-tip="All shortcuts" data-key="mod+/">Shortcuts <span id="leader-keys" class="leader-keys"></span></button>
       </div>
     </header>
 
@@ -210,12 +209,13 @@
     <div id="cheatsheet" class="overlay" tabindex="-1" hidden>
       <div class="sheet" role="dialog" aria-label="Keyboard shortcuts">
         <div class="sheet-head"><span>Keyboard shortcuts</span><kbd>Esc</kbd></div>
+        <p id="cheatsheet-intro" class="sheet-intro"></p>
         <div id="cheatsheet-body" class="sheet-body"></div>
       </div>
     </div>
 
     <div id="leader" class="leader" hidden>
-      <kbd>h</kbd><kbd>l</kbd> move · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pane · <kbd>z</kbd> zoom pane
+      <kbd>h</kbd><kbd>l</kbd> move · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pane · <kbd>e</kbd> Claude / LaTeX · <kbd>z</kbd> zoom pane · all shortcuts: <kbd id="leader-all"></kbd> anywhere
     </div>
     <div id="toast" class="toast" hidden></div>
     <script type="module" src="./app.ts"></script>

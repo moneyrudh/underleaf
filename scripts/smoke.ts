@@ -507,6 +507,30 @@ await check("e shows a document's LaTeX in the middle column; ⌘S there saves t
   await waitFor("document.getElementById('claude-pane').dataset.mid === 'claude' && document.querySelector('#terminal .xterm-rows')?.offsetParent !== null", "Claude back in the middle");
 });
 
+await check("⌃Space e switches Claude and LaTeX even while typing in either; ⌘/ shows every shortcut from anywhere", async () => {
+  // The leader key from inside Claude's terminal, then from inside the LaTeX editor (where a plain e is just typed).
+  const leaderThen = (key: string) =>
+    js(`(() => {
+      const t = document.activeElement || window;
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', ctrlKey: ${process.platform === "darwin"}, metaKey: false, bubbles: true }));
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true }));
+    })()`);
+  if (process.platform !== "darwin") return; // the synthetic leader above is the macOS one (⌃Space); elsewhere it's Ctrl+Space as "mod"
+  await js("document.querySelector('#terminal textarea').focus()");
+  await leaderThen("e");
+  await waitFor("document.getElementById('claude-pane').dataset.mid === 'source'", "LaTeX in the middle, from inside Claude");
+  await waitFor("!!document.activeElement?.closest('#source')", "the LaTeX editor focused");
+  await leaderThen("e");
+  await waitFor("document.getElementById('claude-pane').dataset.mid === 'claude'", "Claude again, from inside the editor");
+  expect(/Shortcuts/.test(await js<string>("document.getElementById('help').textContent")), "no Shortcuts button in the title bar");
+  // ⌘/ opens every shortcut from anywhere, even inside Claude (where ? is Claude Code's own help): no ⌃Space first.
+  await js("document.querySelector('#terminal textarea').focus()");
+  await press("/", [MOD]);
+  await waitFor("!document.getElementById('cheatsheet').hidden", "the shortcuts sheet, from inside Claude");
+  await press("Escape");
+  await waitFor("document.getElementById('cheatsheet').hidden", "the sheet closed");
+});
+
 await check("editing on the page: components (a title, a place, a paragraph) edited in place, markup untouched", async () => {
   const paper = path.join(latex, "paper.tex");
   await Bun.write(

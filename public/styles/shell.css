@@ -30,7 +30,12 @@
 .workspace-btn .chev { font-size: 10px; color: var(--muted); }
 .tb-left { align-items: center; }
 .connection { color: var(--error); font-size: 12px; white-space: nowrap; }
-.tb-right { display: flex; justify-content: flex-end; gap: 2px; }
+.tb-right { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+/* The one key to remember, always on screen. */
+.shortcuts-btn { height: 26px; margin-left: 6px; padding: 0 8px; font-size: 12.5px; color: var(--muted); }
+.shortcuts-btn:hover { color: var(--ink); }
+.shortcuts-btn .leader-keys { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--faint); }
+.shortcuts-btn .leader-keys kbd { font-size: 10.5px; }
 
 .search {
   display: flex;

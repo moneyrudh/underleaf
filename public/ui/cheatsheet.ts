@@ -1,5 +1,6 @@
 import { COMMANDS, keyLabel, scopesOf, type Command, type Scope } from "../core/commands";
 import { $ } from "../core/util";
+import { label, LEADER } from "../core/keys";
 
 /** The ? overlay, generated from the command registry so it always matches the real bindings. */
 
@@ -25,6 +26,10 @@ export function initCheatsheet() {
     if (e.target === sheet) toggleCheatsheet();
   };
   $("help").onclick = toggleCheatsheet;
+  // The title bar spells the leader out key by key ("⌃ + Space"): it's the one to remember.
+  const parts = LEADER.split("+").map((p) => Object.assign(document.createElement("kbd"), { textContent: label(p) }));
+  $("leader-keys").replaceChildren(...parts.flatMap((k, i) => (i ? [document.createTextNode(" + "), k] : [k])));
+  $("leader-all").textContent = label("mod+/");
 }
 
 export function toggleCheatsheet() {
@@ -37,6 +42,8 @@ export function toggleCheatsheet() {
 }
 
 function render() {
+  $("cheatsheet-intro").textContent =
+    `${label(LEADER)} works everywhere, even while you type in Claude or the LaTeX editor: press it, let go, then the next key (${label(LEADER)} 2 for Claude, ${label(LEADER)} e for its LaTeX). ${label("mod+/")} opens this list from anywhere. Single keys like j or e work when the file tree or the preview has focus.`;
   const listed = new Set<Command>();
   $("cheatsheet-body").replaceChildren(
     ...SECTIONS.map(([name, scopes]) => {
