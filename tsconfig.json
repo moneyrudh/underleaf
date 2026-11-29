@@ -26,5 +26,7 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
-  }
+  },
+  // The desktop app's shell is checked by its own toolchain (Electrobun's), not this one.
+  "exclude": ["node_modules", "desktop"]
 }

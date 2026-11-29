@@ -12,6 +12,8 @@ export type TreeNode = FileNode | DirNode;
 
 export const ENGINES = ["pdflatex", "xelatex", "lualatex"] as const;
 export type Engine = (typeof ENGINES)[number];
+/** What built a document: one of your TeX installation's engines, or Tectonic (bundled with the app). */
+export type Compiler = Engine | "tectonic";
 
 export type Diagnostic = {
   severity: "error" | "warning";

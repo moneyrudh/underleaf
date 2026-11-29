@@ -1,0 +1,7 @@
+{
+  "name": "underleaf-desktop",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

@@ -105,8 +105,13 @@ async function sizeOf(dir: string): Promise<{ files: number; bytes: number }> {
   return { files, bytes };
 }
 
-/** Open a project's folder in the system's file manager. */
-export function reveal(dir: string) {
-  const cmd = process.platform === "darwin" ? ["open", dir] : process.platform === "win32" ? ["explorer", dir] : ["xdg-open", dir];
+/** Open a folder in the system's file manager; a file is shown selected in its folder. */
+export function reveal(target: string, isFile = path.extname(target) !== "") {
+  const cmd =
+    process.platform === "darwin"
+      ? isFile ? ["open", "-R", target] : ["open", target]
+      : process.platform === "win32"
+        ? isFile ? ["explorer", `/select,${target}`] : ["explorer", target]
+        : ["xdg-open", isFile ? path.dirname(target) : target];
   Bun.spawn(cmd, { stdout: "ignore", stderr: "ignore" });
 }

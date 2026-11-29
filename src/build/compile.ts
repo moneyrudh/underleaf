@@ -1,10 +1,12 @@
 import path from "node:path";
 import { mkdir } from "node:fs/promises";
-import { ENGINES, type Diagnostic, type Engine } from "../../shared/types";
+import { existsSync } from "node:fs";
+import { ENGINES, type Compiler, type Diagnostic, type Engine } from "../../shared/types";
+import { RESOURCES } from "../repo";
 
 export type CompileResult = {
   ok: boolean;
-  engine: Engine;
+  engine: Compiler;
   pdfPath: string;
   pages: number;
   diagnostics: Diagnostic[];
@@ -13,6 +15,17 @@ export type CompileResult = {
 
 const HAS_LATEXMK = Bun.which("latexmk") !== null;
 const HAS_BIBTEX = Bun.which("bibtex") !== null;
+
+/**
+ * Tectonic: a self-contained LaTeX engine (XeTeX-based) that fetches the packages a document uses on
+ * first compile, so underleaf works with no TeX installed. The app ships it in its resources; on a
+ * development machine it can come from the PATH. A TeX installation, when present, is preferred:
+ * documents written for pdfLaTeX (most resumes) build exactly as they always have.
+ */
+export const TECTONIC = Bun.which("tectonic") ?? (existsSync(path.join(RESOURCES, "bin", "tectonic")) ? path.join(RESOURCES, "bin", "tectonic") : null);
+
+/** Whether underleaf can build anything at all. */
+export const canCompile = () => ENGINES.some((e) => Bun.which(e)) || TECTONIC !== null;
 
 // Unwrapped logs make errors parseable (TeX wraps at 79 chars by default).
 const TEX_ENV = { ...process.env, max_print_line: "10000", error_line: "254", half_error_line: "238" };
@@ -48,7 +61,11 @@ export async function compile(texPath: string, outDir: string): Promise<CompileR
 
   let ok: boolean;
   const bibWarnings: Diagnostic[] = [];
-  if (HAS_LATEXMK) {
+  const useTectonic = !Bun.which(engine) && TECTONIC !== null;
+  if (useTectonic) {
+    // One run does every pass, and BibTeX, itself. Keep the log for diagnostics and page count.
+    ok = await run([TECTONIC!, "-X", "compile", path.basename(texPath), "--outdir", outDir, "--keep-logs"], cwd);
+  } else if (HAS_LATEXMK) {
     const flag = { pdflatex: "-pdf", xelatex: "-xelatex", lualatex: "-lualatex" }[engine];
     ok = await run(["latexmk", flag, ...TEX_FLAGS, `-outdir=${outDir}`, path.basename(texPath)], cwd);
   } else {
@@ -74,7 +91,7 @@ export async function compile(texPath: string, outDir: string): Promise<CompileR
   const log = await readText(logPath);
   return {
     ok,
-    engine,
+    engine: useTectonic ? "tectonic" : engine,
     pdfPath: path.join(outDir, `${name}.pdf`),
     pages: Number(log.match(/Output written on .*?\((\d+) pages?/)?.[1] ?? 0),
     diagnostics: [...parseLog(log), ...bibWarnings],
@@ -95,7 +112,11 @@ export function parseLog(log: string): Diagnostic[] {
       const message = context ? `${fileLine[3]}  —  ${context.replace(/^l\.\d+ /, "").trim()}` : fileLine[3]!;
       out.push({ severity: "error", file: path.basename(fileLine[1]!), line: Number(fileLine[2]), message });
     } else if (text.startsWith("! ")) {
-      out.push({ severity: "error", message: text.slice(2) });
+      // Without -file-line-error (Tectonic), the line is only in the "l.42 \foo" context below.
+      const context = lines.slice(i + 1, i + 6).find((l) => /^l\.\d+ /.test(l));
+      const line = context ? Number(context.match(/^l\.(\d+)/)![1]) : undefined;
+      const message = context ? `${text.slice(2)}  —  ${context.replace(/^l\.\d+ /, "").trim()}` : text.slice(2);
+      out.push({ severity: "error", line, message });
     } else if (/^(LaTeX|Package \w+) Warning:/.test(text)) {
       const line = text.match(/on input line (\d+)/)?.[1];
       out.push({ severity: "warning", line: line ? Number(line) : undefined, message: text });

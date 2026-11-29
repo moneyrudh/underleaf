@@ -1,4 +1,4 @@
-import { ENGINES } from "../shared/types";
+import { canCompile } from "./build/compile";
 import { DEFAULT_DIR, OPEN_BROWSER, START_DIR } from "./server/config";
 import { claude } from "./server/clients";
 import { flushEditSnapshot } from "./history/snapshots";
@@ -19,8 +19,8 @@ import { recentWorkspaces } from "./workspace/registry";
  * Types and messages shared with the page live in ../shared/.
  */
 
-if (!ENGINES.some((e) => Bun.which(e))) {
-  console.error("No LaTeX engine found (pdflatex / xelatex / lualatex). Run `bun run doctor` for install steps.");
+if (!canCompile()) {
+  console.error("No LaTeX engine found (pdflatex / xelatex / lualatex, or tectonic). Run `bun run doctor` for install steps.");
   process.exit(1);
 }
 
@@ -35,12 +35,23 @@ if (problem) {
 await openWorkspace(startDir); // before serving, so every tab connects to an open workspace
 const server = startServer();
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, async () => {
-    claude.stop();
-    await flushEditSnapshot();
-    process.exit(0);
-  });
+async function shutdown() {
+  claude.stop();
+  await flushEditSnapshot();
+  process.exit(0);
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, shutdown);
+
+// Started by the desktop app: go when it does, even if it couldn't say so (force-quit, crash).
+const parent = Number(process.env.UNDERLEAF_PARENT_PID);
+if (parent) {
+  setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch {
+      void shutdown();
+    }
+  }, 1000).unref();
 }
 
 const url = `http://localhost:${server.port}`;

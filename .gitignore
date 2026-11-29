@@ -341,3 +341,13 @@ resumes/
 
 # local planning notes (roadmap, checklists)
 notes/
+
+# the desktop app's build: what scripts/app.ts gathers, Electrobun's toolchain and output
+desktop/resources/
+desktop/.hutch/
+desktop/node_modules/
+desktop/build/
+desktop/artifacts/
+desktop/.cottontail-tmp/
+# what `bun build --compile` leaves behind
+*.bun-build

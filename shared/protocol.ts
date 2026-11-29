@@ -1,4 +1,4 @@
-import type { ClaudeStart, Diagnostic, DirNode, Engine, Snapshot, TemplateInfo } from "./types";
+import type { ClaudeStart, Compiler, Diagnostic, DirNode, Snapshot, TemplateInfo } from "./types";
 
 /**
  * Everything the server and the page say to each other: URLs, websocket messages, and
@@ -14,8 +14,12 @@ export const API = {
   file: "/api/file",
   /** POST SaveFileRequest → SaveFileResponse — write a text file from the editor. */
   fileSave: "/api/file/save",
-  /** POST SavedRequest → SavedResponse — record that a document's PDF was saved (a marker in its history). */
-  saved: "/api/saved",
+  /** POST SavePdfRequest → SavePdfResponse — write a document's PDF to a folder on your computer (and mark it in its history). */
+  savePdf: "/api/save-pdf",
+  /** GET ?doc= → SaveTargetResponse — where ⌘S saves this document's PDF, if it was saved before. */
+  saveTarget: "/api/save-pdf/target",
+  /** POST { doc } → { ok } — show the PDF saved last for this document in Finder / Explorer. */
+  saveReveal: "/api/save-pdf/reveal",
   /** POST OpenWorkspaceRequest → OpenWorkspaceResponse — switch to another project (a library project, or a folder opened before). */
   workspaceOpen: "/api/workspace/open",
   /** POST NewProjectRequest → OpenWorkspaceResponse — a new, empty project in the library, opened. */
@@ -69,7 +73,7 @@ export type CompiledMessage = {
   type: "compiled";
   doc: string;
   ok: boolean;
-  engine: Engine;
+  engine: Compiler;
   ms: number;
   pages: number;
   diagnostics: Diagnostic[];
@@ -96,9 +100,18 @@ export type ClaudeClientMessage =
 
 // ---------- request / response bodies ----------
 
-/** `name` is the file name the PDF was saved as (the page can't see the folder). */
-export type SavedRequest = { doc: string; name: string; how: "saved" | "downloaded" };
-export type SavedResponse = { ok: true } | { error: string };
+/**
+ * Where to save: over the file it was saved to last ("again"; asks when there's none), the system's save
+ * dialog ("ask"), or straight into one of your folders. The page never names a path itself.
+ */
+export const SAVE_DESTINATIONS = ["again", "ask", "desktop", "downloads", "documents"] as const;
+export type SaveDestination = (typeof SAVE_DESTINATIONS)[number];
+export type SavePdfRequest = { doc: string; to: SaveDestination };
+/** `where` is the folder for people: "Desktop", or a path shortened with ~. */
+export type SaveTarget = { name: string; where: string };
+export type SavePdfResponse = ({ ok: true } & SaveTarget) | { cancelled: true } | { error: string };
+export type SaveTargetResponse = { target: SaveTarget | null };
+export type SaveRevealRequest = { doc: string };
 
 export type OpenWorkspaceRequest = { dir: string };
 export type NewProjectRequest = { name: string };

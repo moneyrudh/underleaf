@@ -12,7 +12,15 @@ The app will be available to download cross-platform soon.
 
 ## Setup
 
-You need [bun](https://bun.sh) and a TeX distribution. For the Claude pane, you also need [Claude Code](https://claude.com/claude-code), installed and logged in.
+### The Mac app
+
+Download `underleaf.dmg` from [Releases](https://github.com/moneyrudh/underleaf/releases) (Apple silicon, macOS 14 or later). It isn't signed yet, so the first time, right-click the app and choose **Open**. The app includes a LaTeX engine ([Tectonic](https://tectonic-typesetting.github.io)), so you don't need to install TeX: it downloads the packages a document uses the first time it builds it (a minute or so), then works offline. If you have MacTeX or BasicTeX installed, underleaf uses it instead. For the Claude pane, you need [Claude Code](https://claude.com/claude-code), installed and logged in.
+
+To build the app yourself: `bun run app` (the `.dmg` lands in `desktop/artifacts/`), or `bun run app --dev` to build and open it with its console in your terminal.
+
+### From source
+
+You need [bun](https://bun.sh) and a TeX distribution (or `brew install tectonic`). For the Claude pane, you also need [Claude Code](https://claude.com/claude-code), installed and logged in.
 
 ```sh
 git clone https://github.com/moneyrudh/underleaf.git
@@ -59,9 +67,10 @@ A new (empty) project opens on a template picker: **Resume**, **Thesis**, **Arti
 |---|---|
 | **Save PDF** (⌘S) | Saves over the file you last saved this document to. The first time, it asks where (like Save As). |
 | **Save As…** (⌘⇧S) | Your system's save dialog. The file you choose becomes what ⌘S saves over. |
-| **Save to Downloads** | A plain download, a new file each time. |
+| **Save to Desktop / Downloads / Documents** | One click, no dialog. Never replaces a file underleaf didn't save there for this document (it saves `resume 2.pdf` instead). |
+| **Show in Finder** | The PDF you saved last. |
 
-Each document remembers its own file. The save dialog needs Chrome or Edge; in other browsers, Save PDF and Save As download instead. Every save leaves a marker in the document's version history ("Saved as draft-3.pdf"), so you can always get back the exact version you sent. Saving waits for a good build: while the document is building, or if its latest build failed, the PDF on screen is older than your source, so Save says why instead of saving.
+Each document remembers its own file. underleaf writes the file itself, so this works the same in every browser and in the app. Every save leaves a marker in the document's version history ("Saved as draft-3.pdf"), so you can always get back the exact version you sent. Saving waits for a good build: while the document is building, or if its latest build failed, the PDF on screen is older than your source, so Save says why instead of saving.
 
 ### The file tree
 
@@ -117,7 +126,7 @@ underleaf snapshots `latex/` automatically, so you can look back at any earlier 
 |---|---|
 | You pause editing for ~10 seconds | "You edited main.tex" |
 | Claude finishes a turn that changed files | "Claude: *your prompt*" |
-| You save a PDF | "Saved as draft-3.pdf" or "Downloaded main.pdf" (so every PDF you sent maps to its exact source) |
+| You save a PDF | "Saved as draft-3.pdf" (so every PDF you sent maps to its exact source) |
 
 The **version bar** above the preview is a timeline of the open file: oldest on the left, **Now** on the right. Hover a dot for its label, click it to open that version, or step through with `,` (older) and `.` (newer). Press `V` to hide or show the bar. For the full list with labels, open **History** in the preview toolbar (or press `H`). Click a snapshot to preview that version (documents are compiled as they were). **Restore this version** puts it back, and the version it replaces is saved first, so a restore can be undone too. History follows renames.
 

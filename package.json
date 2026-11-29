@@ -11,7 +11,8 @@
     "doctor": "bun src/cli.ts doctor",
     "new": "bun src/cli.ts new",
     "typecheck": "bunx --bun tsc --noEmit",
-    "smoke": "bun scripts/smoke.ts"
+    "smoke": "bun scripts/smoke.ts",
+    "app": "bun scripts/app.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
