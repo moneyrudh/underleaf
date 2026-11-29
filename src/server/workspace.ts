@@ -112,6 +112,11 @@ async function open(dir: string) {
   console.log(`workspace ${dir}  (${docs.length} document${docs.length === 1 ? "" : "s"})`);
 
   // Compile everything once in the background so Claude starts with real page counts.
+  buildAll();
+}
+
+/** Build every document of the open workspace, one after another, in the background (stops if it switches). */
+export function buildAll() {
   const gen = generation;
   (async () => {
     for (const doc of docs) if (gen === generation) await build(doc);
@@ -140,10 +145,7 @@ async function fillFromTemplate(name: string): Promise<string> {
   claude.renew();
   await rescan();
   broadcast(treeMessage());
-  const gen = generation;
-  (async () => {
-    for (const doc of docs) if (gen === generation) await build(doc);
-  })();
+  buildAll();
   return `latex/${open}`;
 }
 

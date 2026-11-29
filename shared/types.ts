@@ -15,6 +15,16 @@ export type Engine = (typeof ENGINES)[number];
 /** What built a document: one of your TeX installation's engines, or Tectonic (bundled with the app). */
 export type Compiler = Engine | "tectonic";
 
+/**
+ * Whether LaTeX can build without waiting. Only ever not "ready" when Tectonic stands in for a TeX
+ * installation: setting up the first time, or a build downloading files it hasn't needed before.
+ */
+export type LatexStatus =
+  | { state: "ready" }
+  | { state: "setting-up"; files: number; latest?: string }
+  | { state: "fetching"; files: number; latest?: string }
+  | { state: "failed"; message: string };
+
 export type Diagnostic = {
   severity: "error" | "warning";
   file?: string;

@@ -1,4 +1,5 @@
 import { canCompile } from "./build/compile";
+import { checkLatex } from "./build/latex";
 import { DEFAULT_DIR, OPEN_BROWSER, START_DIR } from "./server/config";
 import { claude } from "./server/clients";
 import { flushEditSnapshot } from "./history/snapshots";
@@ -32,6 +33,7 @@ if (problem) {
   process.exit(1);
 }
 
+checkLatex(); // without TeX, sets Tectonic up (builds wait for it)
 await openWorkspace(startDir); // before serving, so every tab connects to an open workspace
 const server = startServer();
 

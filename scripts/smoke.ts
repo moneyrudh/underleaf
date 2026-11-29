@@ -188,6 +188,11 @@ await check("opens and compiles the document", async () => {
   expect(files.includes("main.tex") && files.includes("notes.md"), `tree: ${files}`);
 });
 
+await check("with TeX installed, LaTeX needs no setup: the setup bar stays hidden", async () => {
+  // The bar is for Tectonic's first run (no TeX installed); this machine builds with its own TeX.
+  expect(await js<boolean>("document.getElementById('latex-bar').hidden"), "the LaTeX setup bar is showing");
+});
+
 await check("zoom menu: a preset changes the zoom and its label", async () => {
   await click("#zoom-menu-btn");
   await waitFor("!document.getElementById('zoom-menu').hidden", "zoom menu");
