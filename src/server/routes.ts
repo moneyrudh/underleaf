@@ -1,10 +1,12 @@
 import type { Server } from "bun";
 import path from "node:path";
 import index from "../../public/index.html";
-import { REPO } from "../repo";
+// pdf.js's worker: embedded in the compiled app (a file import), read from node_modules from a checkout.
+import workerPath from "pdfjs-dist/build/pdf.worker.min.mjs" with { type: "file" };
 import { PORT } from "./config";
 import { current, importFolder, newProject, renameCurrent, startFromTemplate, tryOpenWorkspace, workspaceMessage } from "./workspace";
 import { reveal } from "../workspace/library";
+import { savedFile, savePdf, saveTarget } from "../build/save";
 import { isEmptyWorkspace, listTemplates } from "../workspace/templates";
 import { pickFolder } from "../workspace/pick";
 import { build, compiledMessage, goodPdfOf, isStale, relDoc, stateOf } from "../build/builds";
@@ -30,8 +32,12 @@ import {
   type StartTemplateRequest,
   type StartTemplateResponse,
   type TemplatesResponse,
-  type SavedRequest,
-  type SavedResponse,
+  SAVE_DESTINATIONS,
+  type SaveDestination,
+  type SavePdfRequest,
+  type SavePdfResponse,
+  type SaveRevealRequest,
+  type SaveTargetResponse,
   type HistoryPdfError,
   type HistoryResponse,
   type RestoreRequest,
@@ -53,21 +59,31 @@ function oneSaveAtATime(fn: () => Promise<Response>): Promise<Response> {
   return next;
 }
 
-async function recordSave(req: Request): Promise<Response> {
+async function saveDocPdf(req: Request, server: Server<WsData>): Promise<Response> {
   if (!trusted(req)) return forbidden();
-  const { doc, name, how } = (await req.json().catch(() => ({}))) as Partial<SavedRequest>;
-  const file = typeof name === "string" ? path.basename(name).slice(0, 200) : "";
-  if (!doc || !docs.includes(doc) || !file) return Response.json({ error: "Bad request" } satisfies SavedResponse, { status: 400 });
-  // An empty commit marks the moment: "the version I sent" stays findable in the file's history.
-  // Saving again with nothing changed since the last save adds nothing, so repeated saves don't
-  // fill the timeline. "Changed" covers every file: an \input chapter changes the PDF too.
+  const { doc, to } = (await req.json().catch(() => ({}))) as Partial<SavePdfRequest>;
+  if (!doc || !docs.includes(doc) || !SAVE_DESTINATIONS.includes(to as SaveDestination)) {
+    return Response.json({ error: "Bad request" } satisfies SavePdfResponse, { status: 400 });
+  }
+  server.timeout(req, 0); // a save dialog stays open as long as you browse
+  const name = `${path.basename(doc, ".tex")}.pdf`;
+  const { file, ...result } = await savePdf(current().dir, doc, goodPdfOf(doc), name, to!);
+  // The marker is recorded after answering (the file is what you're waiting for), but still in the queue,
+  // so the next save sees it.
+  if (file) void oneSaveAtATime(() => markSaved(doc, path.basename(file)));
+  return Response.json(result satisfies SavePdfResponse);
+}
+
+/**
+ * An empty commit marks the moment: "the version I sent" stays findable in the file's history.
+ * Saving again with nothing changed since the last save adds nothing, so repeated saves don't
+ * fill the timeline. "Changed" covers every file: an \input chapter changes the PDF too.
+ */
+async function markSaved(doc: string, name: string): Promise<Response> {
   const lastSave = history ? (await history.log(relDoc(doc))).find((s) => s.kind === "export") : undefined;
   const unchanged = !!lastSave && (await history!.unchangedSince(lastSave.id));
-  if (!unchanged) {
-    const label = how === "downloaded" ? `Downloaded ${file}` : `Saved as ${file}`;
-    await snapshot({ kind: "export", author: "You", label, allowEmpty: true, about: relDoc(doc) });
-  }
-  return Response.json({ ok: true } satisfies SavedResponse);
+  if (!unchanged) await snapshot({ kind: "export", author: "You", label: `Saved as ${name}`, allowEmpty: true, about: relDoc(doc) });
+  return new Response(null, { status: 204 });
 }
 
 const EDITABLE = new Set(["doc", "tex", "text"]);
@@ -111,7 +127,6 @@ function trusted(req: Request) {
 }
 const forbidden = () => new Response("Forbidden", { status: 403 });
 
-const workerPath = Bun.resolveSync("pdfjs-dist/build/pdf.worker.min.mjs", REPO);
 
 export function startServer() {
   return Bun.serve<WsData>({
@@ -225,8 +240,25 @@ export function startServer() {
         },
       },
 
-      [API.saved]: {
-        POST: (req: Request) => oneSaveAtATime(() => recordSave(req)),
+      [API.savePdf]: {
+        POST: (req: Request, server: Server<WsData>) => oneSaveAtATime(() => saveDocPdf(req, server)),
+      },
+      [API.saveTarget]: {
+        GET: async (req: Request) => {
+          if (!trusted(req)) return forbidden();
+          const doc = new URL(req.url).searchParams.get("doc") ?? "";
+          return Response.json({ target: docs.includes(doc) ? await saveTarget(current().dir, doc) : null } satisfies SaveTargetResponse);
+        },
+      },
+      [API.saveReveal]: {
+        POST: async (req: Request) => {
+          if (!trusted(req)) return forbidden();
+          const { doc } = (await req.json().catch(() => ({}))) as Partial<SaveRevealRequest>;
+          const file = doc && docs.includes(doc) ? await savedFile(current().dir, doc) : null;
+          if (!file) return Response.json({ error: "That PDF isn't where it was saved anymore." }, { status: 404 });
+          reveal(file, true);
+          return Response.json({ ok: true });
+        },
       },
 
       [API.workspaceOpen]: {
@@ -298,7 +330,7 @@ export function startServer() {
       [API.projectReveal]: {
         POST: (req: Request) => {
           if (!trusted(req)) return forbidden();
-          reveal(current().dir);
+          reveal(current().dir, false);
           return Response.json({ ok: true } satisfies OpenWorkspaceResponse);
         },
       },

@@ -72,12 +72,12 @@ function doctor() {
   };
 
   console.log(`  ✓ bun       ${Bun.version}`);
-  const engines = ENGINES.map(check).some(Boolean);
+  const engines = ENGINES.map(check).some(Boolean) || check("tectonic");
   const latexmk = check("latexmk");
   const git = check("git");
 
   if (!engines) {
-    console.log(`\nNo LaTeX engine found. Install a TeX distribution:`);
+    console.log(`\nNo LaTeX engine found. The underleaf app bundles one (Tectonic); from a checkout, install a TeX distribution or Tectonic (brew install tectonic):`);
     if (process.platform === "darwin") {
       console.log(`  brew install --cask basictex     # small (~100MB); or --cask mactex-no-gui for everything
   then open a new terminal so /Library/TeX/texbin is on your PATH`);

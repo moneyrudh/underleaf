@@ -14,7 +14,12 @@
 \usepackage{ragged2e}
 \usepackage{soul}
 \usepackage{fontawesome}
-\input{glyphtounicode}
+\usepackage{iftex}
+% Searchable text for applicant-tracking systems; pdfLaTeX needs telling, XeLaTeX does it already.
+\ifPDFTeX
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
 
 
 \pagestyle{fancy}
@@ -39,7 +44,6 @@
   \vspace{-4pt}\scshape\raggedright\large
 }{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
 
-\pdfgentounicode=1
 
 \newcommand{\resumeItem}[1]{
   \item\small{

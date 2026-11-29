@@ -3,7 +3,7 @@ import { toggleMenu, type MenuItem } from "../ui/menu";
 import { openPalette } from "../ui/palette";
 import { askText } from "../ui/ask";
 import { state } from "../core/state";
-import { $, toast } from "../core/util";
+import { $, toast, fileManager } from "../core/util";
 
 /**
  * Projects: the title bar names the open project and switches between projects. underleaf keeps them
@@ -20,7 +20,6 @@ const RENAME = "\u0000rename";
 const REVEAL = "\u0000reveal";
 
 const short = (dir: string) => dir.replace(/^\/(?:Users|home)\/[^/]+/, "~");
-const fileManager = navigator.platform.startsWith("Mac") ? "Finder" : navigator.platform.startsWith("Win") ? "Explorer" : "your file manager";
 
 export function initWorkspaces() {
   button.onclick = () => {

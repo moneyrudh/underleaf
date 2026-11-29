@@ -1,6 +1,6 @@
 import path from "node:path";
 import { stat } from "node:fs/promises";
-import { REPO } from "../repo";
+import { RESOURCES } from "../repo";
 import type { TemplateInfo } from "../../shared/types";
 
 /**
@@ -16,7 +16,7 @@ import type { TemplateInfo } from "../../shared/types";
  * start, so they follow underleaf updates. The user's own instructions live in CLAUDE.md.
  */
 
-const TEMPLATES = path.join(REPO, "templates");
+const TEMPLATES = path.join(RESOURCES, "templates");
 const ORDER = ["resume", "thesis", "article", "blank"];
 
 type Manifest = { title: string; description: string; open: string; skills?: string[] };

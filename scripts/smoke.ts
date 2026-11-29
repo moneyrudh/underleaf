@@ -32,12 +32,11 @@ if (!chrome) {
 const tmp = await mkdtemp(path.join(os.tmpdir(), "underleaf-smoke-"));
 const latex = path.join(tmp, "latex");
 const other = path.join(tmp, "other"); // a second workspace to switch to
-const downloads = path.join(tmp, "downloads");
+const userHome = path.join(tmp, "user"); // its Desktop / Downloads / Documents, for saving PDFs
 const home = path.join(tmp, "home");
 await mkdir(latex, { recursive: true });
 await mkdir(path.join(latex, "memory"), { recursive: true });
 await mkdir(other, { recursive: true });
-await mkdir(downloads, { recursive: true });
 // Agent files, as a resume workspace has them (folders you open don't get them added).
 await Bun.write(path.join(latex, "CLAUDE.md"), "# Claude\n");
 await Bun.write(path.join(latex, "memory", "profile.md"), "# Profile\n");
@@ -52,6 +51,16 @@ const tokenFile = path.join(tmp, "hook-token");
 const argsFile = path.join(tmp, "claude-args"); // the arguments of the latest start
 await Bun.write(fakeClaude, `#!/bin/sh\nprintf '%s' "$UNDERLEAF_HOOK_TOKEN" > '${tokenFile}'\nprintf '%s\\n' "$@" > '${argsFile}'\necho "fake claude ready in $(basename "$PWD")"\nexec cat\n`);
 await chmod(fakeClaude, 0o755);
+
+// A stand-in for the system save dialog: notes each time it's shown, and "chooses" draft.pdf in the folder it starts in.
+const fakeSaveDialog = path.join(tmp, "fake-save-dialog");
+const dialogsFile = path.join(tmp, "save-dialogs");
+await Bun.write(fakeSaveDialog, `#!/bin/sh\necho shown >> '${dialogsFile}'\nprintf '%s/draft.pdf' "$2"\n`);
+await chmod(fakeSaveDialog, 0o755);
+const dialogsShown = async () => (await Bun.file(dialogsFile).text().catch(() => "")).split("\n").filter(Boolean).length;
+const downloads = path.join(userHome, "Downloads");
+const desktop = path.join(userHome, "Desktop");
+await mkdir(downloads, { recursive: true });
 
 // History with a few versions: init → two edits. history.ts reads UNDERLEAF_HOME when it's
 // loaded, so set it first and import afterwards (never touch the real ~/.underleaf).
@@ -71,7 +80,7 @@ await store.snapshot({ kind: "claude", author: "Claude", label: "Claude: Tighten
 const port = freePort();
 const debugPort = freePort();
 const server = Bun.spawn(["bun", path.join(REPO, "src/server.ts"), latex, "--port", String(port), "--no-open"], {
-  env: { ...process.env, UNDERLEAF_HOME: home, UNDERLEAF_CLAUDE_BIN: fakeClaude },
+  env: { ...process.env, UNDERLEAF_HOME: home, UNDERLEAF_CLAUDE_BIN: fakeClaude, UNDERLEAF_USER_HOME: userHome, UNDERLEAF_SAVE_DIALOG: fakeSaveDialog },
   stdout: "pipe",
   stderr: "pipe",
 });
@@ -317,28 +326,36 @@ await check("Save PDF (mod+S) asks where once, then saves over that file", async
   await waitFor("document.getElementById('status').textContent.startsWith('Built')", "built", 20_000);
   await Bun.sleep(600); // past the watcher's settle time, so a queued rebuild has begun
   await waitFor("document.getElementById('status').textContent.startsWith('Built')", "the rebuild finished", 20_000);
-  // Stand in for the system save dialog: count dialogs and writes, and keep the first bytes written.
-  await js(`window.__save = { picks: 0, writes: 0, head: "" };
-    window.showSaveFilePicker = async () => {
-      window.__save.picks++;
-      return { name: "draft.pdf", kind: "file", queryPermission: async () => "granted",
-        createWritable: async () => ({ write: async (b) => { window.__save.head = await b.slice(0, 4).text(); }, close: async () => { window.__save.writes++; } }) };
-    }`);
+  const draft = path.join(downloads, "draft.pdf");
   await press("s", [MOD]);
-  await waitFor("window.__save.writes === 1 && window.__save.picks === 1 && window.__save.head === '%PDF'", "first save, through the dialog");
+  await until(async () => (await Bun.file(draft).slice(0, 4).text().catch(() => "")) === "%PDF", 10_000, "draft.pdf written, through the dialog");
+  expect((await dialogsShown()) === 1, `dialogs shown: ${await dialogsShown()}`);
+  await rm(draft);
   await press("s", [MOD]);
-  await waitFor("window.__save.writes === 2", "second save");
-  expect((await js<number>("window.__save.picks")) === 1, "asked where a second time");
+  await until(async () => await Bun.file(draft).exists(), 10_000, "saved over draft.pdf again");
+  expect((await dialogsShown()) === 1, "asked where a second time");
   await click("#save-more");
-  await waitFor("!document.getElementById('save-menu').hidden && document.getElementById('save-again-name').textContent === 'draft.pdf'", "Save again names the file");
+  await waitFor("!document.getElementById('save-menu').hidden && document.getElementById('save-again-name').textContent === 'draft.pdf in Downloads'", "Save again names the file and folder");
   await press("Escape");
 });
 
-await check("Save to Downloads downloads the PDF", async () => {
-  await cdp.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+await check("Save to Desktop saves there with no dialog, and ⌘S follows it", async () => {
+  await click("#save-more");
+  await click("#save-menu [data-command='save-desktop']");
+  await until(async () => await Bun.file(path.join(desktop, "main.pdf")).exists(), 10_000, "main.pdf on the Desktop");
+  await waitFor("/Saved main.pdf to Desktop/.test(document.getElementById('toast').textContent)", "says where it went");
+  expect((await dialogsShown()) === 1, "showed a dialog");
+  // Someone else's file with the same name in Downloads is never replaced.
+  await Bun.write(path.join(downloads, "main.pdf"), "not ours");
   await click("#save-more");
   await click("#save-menu [data-command='save-downloads']");
-  await until(async () => (await Bun.file(path.join(downloads, "main.pdf")).exists()), 10_000, "main.pdf in Downloads");
+  await until(async () => await Bun.file(path.join(downloads, "main 2.pdf")).exists(), 10_000, "main 2.pdf beside the other file");
+  expect((await Bun.file(path.join(downloads, "main.pdf")).text()) === "not ours", "replaced a file it didn't write");
+  await rm(path.join(downloads, "main.pdf"));
+  await click("#save-more");
+  await click("#save-menu [data-command='save-desktop']");
+  await waitFor("document.getElementById('save-again-name').textContent === 'main.pdf in Desktop'", "Desktop is where ⌘S saves now");
+  await press("Escape");
 });
 
 await check("quick open (mod+P) lists files and opens one", async () => {
@@ -384,8 +401,8 @@ await check("Claude hooks: a turn becomes one labelled snapshot; a wrong token i
   const labels = async () =>
     ((await (await fetch(`http://localhost:${port}${url(API.history, { path: "latex/main.tex" })}`)).json()) as { snapshots: { label: string }[] }).snapshots.map((s) => s.label);
   await until(async () => (await labels()).includes("Claude: Make the summary punchier"), 10_000, "Claude snapshot");
-  // Two ⌘S and a download with nothing changed in between: one marker, not three.
-  const saves = (await labels()).filter((l) => l.startsWith("Saved as") || l.startsWith("Downloaded"));
+  // Five saves with nothing changed in between: one marker, not five.
+  const saves = (await labels()).filter((l) => l.startsWith("Saved as"));
   expect(saves.length === 1 && saves[0] === "Saved as draft.pdf", `save markers: ${saves.join(" | ") || "none"}`);
 });
 
@@ -398,18 +415,19 @@ await check("saving after a change leaves a new marker", async () => {
   await waitFor("document.getElementById('preview-title').dataset.path === 'latex/main.tex' && document.getElementById('status').textContent.startsWith('Built')", "main.tex built", 20_000);
   await press("s", [MOD]);
   const saveMarkers = async () =>
-    ((await (await fetch(`http://localhost:${port}${url(API.history, { path: "latex/main.tex" })}`)).json()) as { snapshots: { label: string }[] }).snapshots.filter((s) => s.label === "Saved as draft.pdf").length;
+    ((await (await fetch(`http://localhost:${port}${url(API.history, { path: "latex/main.tex" })}`)).json()) as { snapshots: { label: string }[] }).snapshots.filter((s) => s.label.startsWith("Saved as")).length;
   await until(async () => (await saveMarkers()) === 2, 10_000, "a second save marker");
 });
 
 await check("won't save while the latest build has failed (the PDF would be older than the source)", async () => {
-  const writes = await js<number>("window.__save.writes");
+  const saved = path.join(desktop, "main.pdf");
+  await rm(saved);
   const good = await Bun.file(main).text();
   await Bun.write(main, good.replace("\\end{document}", "\\undefinedcommand\n\\end{document}"));
   await waitFor("document.getElementById('status').dataset.state === 'fail' || /error/.test(document.getElementById('status').textContent)", "build failed", 20_000);
   await press("s", [MOD]);
   await waitFor("/build failed/.test(document.getElementById('toast').textContent)", "explains why it didn't save");
-  expect((await js<number>("window.__save.writes")) === writes, "saved anyway");
+  expect(!(await Bun.file(saved).exists()), "saved anyway");
   await Bun.write(main, good);
   await waitFor("document.getElementById('status').textContent.startsWith('Built')", "builds again", 20_000);
   // Leave notes.md open: the workspace-switch checks expect it back as the last open file.
@@ -496,13 +514,15 @@ await check("e shows a document's LaTeX in the middle column; ⌘S there saves t
   await press("e");
   await waitFor("document.getElementById('claude-pane').dataset.mid === 'source' && document.querySelector('#source .cm-content')?.innerText.includes('documentclass')", "Source in the middle column", 10_000);
   expect(await js<boolean>("!!document.querySelector('#viewer .pages')"), "the PDF isn't showing in the preview");
-  const pdfWrites = await js<number>("window.__save.writes");
+  // ⌘S last saved to the Desktop: the PDF there must not be written again.
+  const pdfOnDesktop = path.join(desktop, "main.pdf");
+  await rm(pdfOnDesktop, { force: true });
   await js("document.querySelector('#source .cm-content').focus()");
   await cdp.send("Input.insertText", { text: "% edited by hand\n" });
   await press("s", [MOD]);
   await until(async () => (await Bun.file(main).text()).startsWith("% edited by hand\n"), 3_000, "⌘S saved the source");
   await waitFor("document.getElementById('status').textContent.startsWith('Built')", "rebuilt", 20_000);
-  expect((await js<number>("window.__save.writes")) === pdfWrites, "⌘S in the editor saved the PDF");
+  expect(!(await Bun.file(pdfOnDesktop).exists()), "⌘S in the editor saved the PDF");
   await click("#tab-claude");
   await waitFor("document.getElementById('claude-pane').dataset.mid === 'claude' && document.querySelector('#terminal .xterm-rows')?.offsetParent !== null", "Claude back in the middle");
 });

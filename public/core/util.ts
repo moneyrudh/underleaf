@@ -63,3 +63,6 @@ export function formatBytes(n: number) {
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
+
+/** What this system calls its file browser, for "Show in Finder". */
+export const fileManager = navigator.platform.startsWith("Mac") ? "Finder" : navigator.platform.startsWith("Win") ? "Explorer" : "your file manager";

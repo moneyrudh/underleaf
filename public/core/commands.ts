@@ -1,9 +1,9 @@
 import * as preview from "../preview/preview";
 import { closePalette, openPalette, paletteOpen } from "../ui/palette";
-import { installKeymap, label, LEADER, type Bindings } from "./keys";
+import { installKeymap, isMac, label, LEADER, type Bindings } from "./keys";
 import { copyPath, mention, quickOpen, reopen, showMiddle, toggleAgentFiles, toggleMiddle, tree } from "../files/open";
 import { editor } from "../editor/editor";
-import { hasSaveTarget, saveAs, savePdf, saveToDownloads } from "../files/save";
+import { hasSaveTarget, revealSaved, saveAs, savePdf, saveTo } from "../files/save";
 import { importFolder, newProject, renameProject, showFiles, switchWorkspacePalette } from "../files/workspaces";
 import { versions } from "../history/versions";
 import { canCompare, compareVersions, compareWithFile, diffView, toggleCompare } from "../compare/compare";
@@ -53,7 +53,10 @@ export const COMMANDS: Command[] = [
   { id: "save", title: "Save PDF", keys: ["mod+s"], scope: "global", run: () => (editor.hasFocus() ? editor.flush() : savePdf()), when: () => isDoc() || editor.hasFocus() },
   { id: "save-as", title: "Save PDF As…", keys: ["mod+shift+s"], scope: "global", run: saveAs, when: isDoc },
   { id: "save-again", title: "Save again", run: savePdf, when: () => isDoc() && hasSaveTarget(), palette: false },
-  { id: "save-downloads", title: "Save PDF to Downloads", run: saveToDownloads, when: isDoc },
+  { id: "save-desktop", title: "Save PDF to Desktop", run: () => saveTo("desktop"), when: isDoc },
+  { id: "save-downloads", title: "Save PDF to Downloads", run: () => saveTo("downloads"), when: isDoc },
+  { id: "save-documents", title: "Save PDF to Documents", run: () => saveTo("documents"), when: isDoc },
+  { id: "reveal-saved", title: `Show saved PDF in ${isMac ? "Finder" : "its folder"}`, run: () => revealSaved(), when: () => isDoc() && hasSaveTarget() },
   { id: "new-project", title: "New project…", run: () => newProject() },
   { id: "import-folder", title: "Import folder…", run: () => importFolder() },
   { id: "rename-project", title: "Rename project…", run: () => renameProject(), when: () => !!state.workspace?.inLibrary },
