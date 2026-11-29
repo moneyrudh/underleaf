@@ -1,7 +1,7 @@
 import * as preview from "../preview/preview";
 import { closePalette, openPalette, paletteOpen } from "../ui/palette";
 import { installKeymap, label, LEADER, type Bindings } from "./keys";
-import { copyPath, mention, quickOpen, reopen, toggleAgentFiles, toggleMiddle, tree } from "../files/open";
+import { copyPath, mention, quickOpen, reopen, showMiddle, toggleAgentFiles, toggleMiddle, tree } from "../files/open";
 import { editor } from "../editor/editor";
 import { hasSaveTarget, saveAs, savePdf, saveToDownloads } from "../files/save";
 import { importFolder, newProject, renameProject, showFiles, switchWorkspacePalette } from "../files/workspaces";
@@ -62,10 +62,12 @@ export const COMMANDS: Command[] = [
   { title: "Focus pane to the left", keys: ["h", "arrowleft"], scope: "leader", run: () => cyclePane(-1), palette: false, sheet: "Focus pane left / right" },
   { title: "Focus pane to the right", keys: ["l", "arrowright"], scope: "leader", run: () => cyclePane(1), palette: false, sheet: "Focus pane left / right" },
   { title: "Focus files", keys: ["1"], scope: "leader", run: () => focusPane("tree"), sheet: "Focus files / Claude / preview" },
-  { title: "Focus Claude", keys: ["2"], scope: "leader", run: () => focusPane("claude"), sheet: "Focus files / Claude / preview" },
+  { title: "Focus Claude", keys: ["2"], scope: "leader", run: () => showMiddle("claude", true), sheet: "Focus files / Claude / preview" },
   { title: "Focus preview", keys: ["3"], scope: "leader", run: () => focusPane("preview"), sheet: "Focus files / Claude / preview" },
   { title: "Zoom focused pane", keys: ["z"], scope: "leader", run: toggleZoomPane },
-  { title: "Keyboard shortcuts", keys: ["?"], scope: ["leader", "tree", "preview"], run: toggleCheatsheet },
+  // ⌘/ works everywhere, even in Claude (whose own ? is its help) and the LaTeX editor; ? where nothing's being typed.
+  { title: "Keyboard shortcuts", keys: ["mod+/"], scope: "global", run: toggleCheatsheet, sheet: "All keyboard shortcuts" },
+  { title: "Keyboard shortcuts", keys: ["?"], scope: ["tree", "preview"], run: toggleCheatsheet, palette: false, sheet: "All keyboard shortcuts" },
 
   // ---------- files ----------
   { title: "Down", keys: ["j", "arrowdown"], scope: "tree", run: () => tree.move(1), palette: false, sheet: "Down / up" },
@@ -91,7 +93,8 @@ export const COMMANDS: Command[] = [
   { title: "Fit to width", keys: ["="], scope: "preview", run: preview.fitWidth, sheet: "Zoom in / out / fit" },
   { title: "Next error", keys: ["] e"], scope: "preview", run: () => preview.cycleDiagnostic(1), palette: false, sheet: "Next / previous error" },
   { title: "Previous error", keys: ["[ e"], scope: "preview", run: () => preview.cycleDiagnostic(-1), palette: false, sheet: "Next / previous error" },
-  { id: "toggle-source", title: "Switch the middle column: Claude / Source", keys: ["e"], scope: ["tree", "preview"], run: () => toggleMiddle(), sheet: "Claude ↔ the open file's LaTeX" },
+  // Plain e in the tree and preview; ⌃Space e anywhere, including while typing in Claude or the LaTeX editor.
+  { id: "toggle-source", title: "Switch the middle column: Claude / LaTeX", keys: ["e"], scope: ["leader", "tree", "preview"], run: () => toggleMiddle(), sheet: "Switch between Claude and the document's LaTeX" },
   { title: "Toggle logs", keys: ["L"], scope: "preview", run: preview.toggleLogs, when: isDoc },
   { title: "Version history", keys: ["H"], scope: "preview", run: () => versions.toggle(), when: inLatex },
   { id: "version-bar", title: "Toggle version bar", keys: ["V"], scope: "preview", run: () => versions.toggleStrip(), when: () => versions.enabled }, // the bar only exists for files with history

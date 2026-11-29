@@ -146,15 +146,16 @@ Both save the same way: edits are saved a moment after you stop typing (`⌘S` i
 
 ### Keyboard
 
-Press `?` (or the **?** button) for the full list. The essentials:
+`⌘/` (`Ctrl+/`) opens the full list from anywhere, even while you're typing in Claude; so does **Shortcuts** in the title bar, or `?` when the file tree or preview has focus. `Ctrl+Space` is the other key to remember: it works everywhere too (press it, let go, then the next key), and shows the main shortcuts. The essentials:
 
 | Key | Action |
 |---|---|
 | `⌘P` / `Ctrl+P` | Go to file (fuzzy search) |
 | `⌘⇧P` / `Ctrl+Shift+P` | Command palette |
 | `⌘S` / `Ctrl+S` | Save PDF (`⌘⇧S`: Save As…); in the editor, save the file |
-| `e` | Show the open file's LaTeX (Source) in the middle column, or Claude again |
-| `Ctrl+Space` then `h` / `l` / `1` `2` `3` | Move between panes (files, Claude, preview) |
+| `Ctrl+Space` then `e` | Switch the middle column between Claude and the document's LaTeX (plain `e` in the tree or preview) |
+| `Ctrl+Space` then `2` | Back to Claude |
+| `Ctrl+Space` then `h` / `l` / `1` `3` | Move between panes (files, preview) |
 | `Ctrl+Space` then `z` | Zoom the focused pane |
 
 The `‹` in the Files header collapses the file tree to a slim rail; `›` brings it back.

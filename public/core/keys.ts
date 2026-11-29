@@ -51,6 +51,8 @@ function isTyping(el: Element | null) {
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || (el as HTMLElement).isContentEditable);
 }
 
+const LEADER_WAIT_MS = 6000;
+
 export function installKeymap(keymap: Keymap) {
   const chip = $("leader");
   let leaderActive = false;
@@ -89,7 +91,8 @@ export function installKeymap(keymap: Keymap) {
         return consume(e, () => {
           leaderActive = true;
           chip.hidden = false;
-          leaderTimer = setTimeout(endLeader, 1500);
+          // Long enough to read the popup and reach for the next key (Shift for ?); any key ends it at once.
+          leaderTimer = setTimeout(endLeader, LEADER_WAIT_MS);
         });
       }
 
