@@ -1,4 +1,4 @@
-import type { ClaudeStart, Compiler, Diagnostic, DirNode, Snapshot, TemplateInfo } from "./types";
+import type { ClaudeStart, Compiler, Diagnostic, DirNode, LatexStatus, Snapshot, TemplateInfo } from "./types";
 
 /**
  * Everything the server and the page say to each other: URLs, websocket messages, and
@@ -30,6 +30,8 @@ export const API = {
   projectImport: "/api/projects/import",
   /** POST → OpenWorkspaceResponse — show the open project's folder in Finder / Explorer. */
   projectReveal: "/api/projects/reveal",
+  /** POST → 204 — try setting LaTeX up again after it failed; everything is rebuilt once it works. */
+  latexRetry: "/api/latex/retry",
   /** GET → TemplatesResponse — the templates, and whether this workspace can start from one. */
   templates: "/api/templates",
   /** POST StartTemplateRequest → StartTemplateResponse — fill an empty workspace from a template. */
@@ -85,7 +87,9 @@ export type CompiledMessage = {
  * opened in developer mode). `inLibrary`: the open project is one of underleaf's own (it can be renamed).
  */
 export type WorkspaceMessage = { type: "workspace"; id: string; dir: string; name: string; inLibrary: boolean; projects: { dir: string; name: string }[] };
-export type ServerMessage = WorkspaceMessage | TreeMessage | HistoryMessage | CompilingMessage | CompiledMessage;
+/** LaTeX setting itself up (or downloading for a build), on connect and whenever it changes. */
+export type LatexMessage = { type: "latex"; status: LatexStatus };
+export type ServerMessage = WorkspaceMessage | TreeMessage | HistoryMessage | CompilingMessage | CompiledMessage | LatexMessage;
 
 // ---------- websocket: page → server ----------
 

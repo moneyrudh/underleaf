@@ -4,9 +4,10 @@ import index from "../../public/index.html";
 // pdf.js's worker: embedded in the compiled app (a file import), read from node_modules from a checkout.
 import workerPath from "pdfjs-dist/build/pdf.worker.min.mjs" with { type: "file" };
 import { PORT } from "./config";
-import { current, importFolder, newProject, renameCurrent, startFromTemplate, tryOpenWorkspace, workspaceMessage } from "./workspace";
+import { buildAll, current, importFolder, newProject, renameCurrent, startFromTemplate, tryOpenWorkspace, workspaceMessage } from "./workspace";
 import { reveal } from "../workspace/library";
 import { savedFile, savePdf, saveTarget } from "../build/save";
+import { latexStatus, onLatexStatus, retryLatexSetup } from "../build/latex";
 import { isEmptyWorkspace, listTemplates } from "../workspace/templates";
 import { pickFolder } from "../workspace/pick";
 import { build, compiledMessage, goodPdfOf, isStale, relDoc, stateOf } from "../build/builds";
@@ -33,6 +34,7 @@ import {
   type StartTemplateResponse,
   type TemplatesResponse,
   SAVE_DESTINATIONS,
+  type LatexMessage,
   type SaveDestination,
   type SavePdfRequest,
   type SavePdfResponse,
@@ -127,6 +129,8 @@ function trusted(req: Request) {
 }
 const forbidden = () => new Response("Forbidden", { status: 403 });
 
+
+onLatexStatus((status) => broadcast({ type: "latex", status }));
 
 export function startServer() {
   return Bun.serve<WsData>({
@@ -237,6 +241,14 @@ export function startServer() {
           if (result === "unchanged") return Response.json({ ok: true, changed: false } satisfies RestoreResponse);
           broadcast({ type: "history" });
           return Response.json({ ok: true, changed: true } satisfies RestoreResponse);
+        },
+      },
+
+      [API.latexRetry]: {
+        POST: (req: Request) => {
+          if (!trusted(req)) return forbidden();
+          void retryLatexSetup().then((ok) => ok && buildAll());
+          return new Response(null, { status: 204 });
         },
       },
 
@@ -353,6 +365,7 @@ export function startServer() {
         workspaceMessage().then((msg) => {
           ws.send(JSON.stringify(msg));
           ws.send(JSON.stringify(treeMessage()));
+          ws.send(JSON.stringify({ type: "latex", status: latexStatus() } satisfies LatexMessage));
         });
       },
       message(ws, raw) {

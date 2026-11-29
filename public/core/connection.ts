@@ -5,6 +5,7 @@ import { diffView } from "../compare/compare";
 import { state, ui } from "./state";
 import { $, escapeHtml, setStorageScope, STORED, storage } from "./util";
 import { showWorkspace } from "../files/workspaces";
+import { showLatexStatus } from "../ui/latex-bar";
 import { SOCKETS, type ClientMessage, type ServerMessage } from "../../shared/protocol";
 
 let ws: WebSocket;
@@ -46,6 +47,7 @@ function handle(msg: ServerMessage) {
     return;
   }
   if (msg.type === "history") return void versions.refresh();
+  if (msg.type === "latex") return showLatexStatus(msg.status);
   const selected = state.selected;
   if (!selected || msg.doc !== selected.path) return;
   state.build = msg.type === "compiling" ? "running" : msg.ok ? "ok" : "failed";

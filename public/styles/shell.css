@@ -133,3 +133,33 @@
   .preview-pane { min-height: 70vh; }
   .splitter { display: none; }
 }
+
+/* LaTeX setting itself up (Tectonic's first run) or downloading for a build; a sweep while it works. */
+.latex-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 7px 14px;
+  background: var(--leaf-soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  overflow: hidden;
+}
+.latex-bar[hidden] { display: none; }
+.latex-bar .latex-what { font-weight: 500; }
+.latex-bar .latex-detail { min-width: 0; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.latex-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--leaf), transparent) 0 0 / 40% 100% no-repeat;
+  animation: sweep 1.2s ease-in-out infinite;
+}
+.latex-bar[data-state="failed"] { background: var(--warn-soft); }
+.latex-bar[data-state="failed"]::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .latex-bar::after { animation: none; background: var(--leaf); opacity: 0.6; } }

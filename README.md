@@ -14,7 +14,7 @@ The app will be available to download cross-platform soon.
 
 ### The Mac app
 
-Download `underleaf.dmg` from [Releases](https://github.com/moneyrudh/underleaf/releases) (Apple silicon, macOS 14 or later). It isn't signed yet, so the first time, right-click the app and choose **Open**. The app includes a LaTeX engine ([Tectonic](https://tectonic-typesetting.github.io)), so you don't need to install TeX: it downloads the packages a document uses the first time it builds it (a minute or so), then works offline. If you have MacTeX or BasicTeX installed, underleaf uses it instead. For the Claude pane, you need [Claude Code](https://claude.com/claude-code), installed and logged in.
+Download `underleaf.dmg` from [Releases](https://github.com/moneyrudh/underleaf/releases) (Apple silicon, macOS 14 or later). It isn't signed yet, so the first time, right-click the app and choose **Open**. The app includes a LaTeX engine ([Tectonic](https://tectonic-typesetting.github.io)), so you don't need to install TeX. The first time you open it, it sets LaTeX up: a bar shows it downloading what documents need (about a minute and a half, and it needs the internet that once). After that it works offline; a document using an unusual package downloads it the first time it builds. If you have MacTeX or BasicTeX installed, underleaf uses it instead. For the Claude pane, you need [Claude Code](https://claude.com/claude-code), installed and logged in.
 
 To build the app yourself: `bun run app` (the `.dmg` lands in `desktop/artifacts/`), or `bun run app --dev` to build and open it with its console in your terminal.
 

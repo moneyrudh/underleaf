@@ -1,8 +1,7 @@
 import path from "node:path";
 import { mkdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { ENGINES, type Compiler, type Diagnostic, type Engine } from "../../shared/types";
-import { RESOURCES } from "../repo";
+import { compileArgs, fetched, fetching, latexReady, runTectonic, TECTONIC } from "./latex";
 
 export type CompileResult = {
   ok: boolean;
@@ -15,14 +14,6 @@ export type CompileResult = {
 
 const HAS_LATEXMK = Bun.which("latexmk") !== null;
 const HAS_BIBTEX = Bun.which("bibtex") !== null;
-
-/**
- * Tectonic: a self-contained LaTeX engine (XeTeX-based) that fetches the packages a document uses on
- * first compile, so underleaf works with no TeX installed. The app ships it in its resources; on a
- * development machine it can come from the PATH. A TeX installation, when present, is preferred:
- * documents written for pdfLaTeX (most resumes) build exactly as they always have.
- */
-export const TECTONIC = Bun.which("tectonic") ?? (existsSync(path.join(RESOURCES, "bin", "tectonic")) ? path.join(RESOURCES, "bin", "tectonic") : null);
 
 /** Whether underleaf can build anything at all. */
 export const canCompile = () => ENGINES.some((e) => Bun.which(e)) || TECTONIC !== null;
@@ -41,7 +32,7 @@ export async function detectEngine(texPath: string): Promise<Engine> {
 }
 
 export async function compile(texPath: string, outDir: string): Promise<CompileResult> {
-  const start = performance.now();
+  let start = performance.now();
   // The file can vanish between the change that queued this build and now (deleted, moved, its folder trashed).
   if (!(await Bun.file(texPath).exists())) {
     const message = `${path.basename(texPath)} isn't there anymore`;
@@ -62,9 +53,16 @@ export async function compile(texPath: string, outDir: string): Promise<CompileR
   let ok: boolean;
   const bibWarnings: Diagnostic[] = [];
   const useTectonic = !Bun.which(engine) && TECTONIC !== null;
+  let tectonicError = "";
   if (useTectonic) {
-    // One run does every pass, and BibTeX, itself. Keep the log for diagnostics and page count.
-    ok = await run([TECTONIC!, "-X", "compile", path.basename(texPath), "--outdir", outDir, "--keep-logs"], cwd);
+    // Tectonic (latex.ts) when the engine isn't installed. It may still be setting up: wait for that.
+    await latexReady();
+    start = performance.now(); // the build's own time, not the wait
+    let files = 0;
+    const result = await runTectonic(compileArgs(path.basename(texPath), outDir), cwd, (file) => fetching(++files, file));
+    if (files) fetched();
+    ok = result.ok;
+    tectonicError = result.error;
   } else if (HAS_LATEXMK) {
     const flag = { pdflatex: "-pdf", xelatex: "-xelatex", lualatex: "-lualatex" }[engine];
     ok = await run(["latexmk", flag, ...TEX_FLAGS, `-outdir=${outDir}`, path.basename(texPath)], cwd);
@@ -89,12 +87,15 @@ export async function compile(texPath: string, outDir: string): Promise<CompileR
   }
 
   const log = await readText(logPath);
+  const diagnostics = [...parseLog(log), ...bibWarnings];
+  // Tectonic stops before writing a log when it can't get a file (offline): say what it said.
+  if (!ok && tectonicError && !diagnostics.some((d) => d.severity === "error")) diagnostics.unshift({ severity: "error", message: tectonicError });
   return {
     ok,
     engine: useTectonic ? "tectonic" : engine,
     pdfPath: path.join(outDir, `${name}.pdf`),
     pages: Number(log.match(/Output written on .*?\((\d+) pages?/)?.[1] ?? 0),
-    diagnostics: [...parseLog(log), ...bibWarnings],
+    diagnostics,
     ms: Math.round(performance.now() - start),
   };
 }
