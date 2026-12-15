@@ -5,7 +5,7 @@ export default {
   app: {
     name: "underleaf",
     identifier: "dev.underleaf.app",
-    version: "0.1.0",
+    version: "0.1.1",
     description: "A LaTeX workspace with Claude Code built in",
   },
   build: {
