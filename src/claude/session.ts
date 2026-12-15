@@ -114,11 +114,18 @@ export class ClaudeSession {
 
     const startedAt = performance.now();
     const args = [...START_ARGS[start], ...(this.instructions ? ["--append-system-prompt-file", this.instructions] : [])];
-    const proc = Bun.spawn([bin, ...args], {
-      cwd: this.cwd,
-      env,
-      terminal: { cols: this.cols, rows: this.rows, data: (_t, data) => this.emit(data) },
-    });
+    let proc: Bun.Subprocess;
+    try {
+      proc = Bun.spawn([bin, ...args], {
+        cwd: this.cwd,
+        env,
+        terminal: { cols: this.cols, rows: this.rows, data: (_t, data) => this.emit(data) },
+      });
+    } catch (e) {
+      // Gone or not runnable (moved, deleted, no permission): say so here, rather than take the server down.
+      this.emit(`\x1b[33mCouldn't start Claude Code (${bin}): ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}.\x1b[0m\r\n\r\nReinstall it from https://claude.com/claude-code, then press Enter here.\r\n`);
+      return;
+    }
     this.proc = proc;
     proc.exited.then((code) => {
       this.onExit();
