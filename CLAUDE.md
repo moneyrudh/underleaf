@@ -9,7 +9,7 @@ Local, Overleaf-style LaTeX workspace in the browser: file tree | embedded Claud
 - `bun run pdf <file.tex> [out.pdf]` — one-shot export
 - `bun run doctor` — check bun / TeX engines / latexmk, print install hints
 - `bun run typecheck` — must pass before committing (`bunx --bun tsc`; TS 7 doesn't run on the system Node)
-- `bun run app [--dev]` — the macOS app (`scripts/app.ts`): compiles the server, fetches Tectonic (pinned, sha256-checked, cached in `build/app-cache`), copies `templates/` into `desktop/resources/`, then Electrobun builds `desktop/` (`--dev` opens it; release → `desktop/artifacts/*.dmg`, unsigned)
+- `bun run app [--dev]` — the macOS app (`scripts/app.ts`): compiles the server, fetches Tectonic (pinned, sha256-checked, cached in `build/app-cache`), copies `templates/` into `desktop/resources/`, then Electrobun builds `desktop/` (`--dev` opens it; release → `desktop/artifacts/underleaf-mac-arm64.dmg`: the real app taken out of Electrobun's `.app.tar.zst`, signed ad hoc as a whole bundle and checked with `codesign --verify --deep --strict`, in our own `hdiutil` image. Never ship Electrobun's own `.dmg`: its self-extracting wrapper isn't sealed and unpacks into itself, so a downloaded copy is "damaged" and won't open. Not notarized, so users go through Open Anyway)
 - `bun run smoke` — end-to-end check in headless Chrome (`--keep` leaves the scratch folder). Scratch workspace + seeded history in a temp dir, its own `UNDERLEAF_HOME`, and a stand-in `claude` via `UNDERLEAF_CLAUDE_BIN`, so it never touches your files, history or Claude account. Run it before and after anything structural; add a check when you add a feature.
 
 ## Layout

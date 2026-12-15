@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Build the desktop app (macOS, Apple silicon for now).
- *   bun run app          a release build: desktop/artifacts/ gets the .dmg (unsigned)
+ *   bun run app          a release build: desktop/artifacts/underleaf-mac-arm64.dmg (signed ad hoc, not notarized)
  *   bun run app --dev    a quick build with the console attached, then opens it
  *
  * Gathers desktop/resources/ (git-ignored) first:
@@ -9,6 +9,12 @@
  *   bin/tectonic           the LaTeX engine for people without TeX installed (downloaded once, checked by hash)
  *   templates/             the starting points and Claude's instructions
  * then has Electrobun wrap desktop/src/main.ts, which starts that server and shows it in a window.
+ *
+ * The release .dmg is made here, not by Electrobun. Electrobun's own is a self-extracting wrapper whose
+ * bundle isn't sealed by a signature (only its launcher binary is) and which unpacks the app into itself
+ * on first launch; downloaded, macOS calls that "damaged" and won't open it at all. So: the real app from
+ * Electrobun's archive, signed ad hoc as a whole bundle, in our own .dmg. Unnotarized, it gets macOS's
+ * usual "Apple could not verify…" warning instead, which System Settings → Open Anyway gets past.
  */
 import path from "node:path";
 import { chmod, cp, mkdir, rm } from "node:fs/promises";
@@ -74,7 +80,19 @@ if (dev) {
   step("opening it (its console is this terminal; Ctrl+C quits)");
   await run([...electrobun, "run", "--env=dev"], DESKTOP);
 } else {
+  step("signing the app and making the .dmg");
   const out = path.join(DESKTOP, "artifacts");
-  const dmg = [...new Bun.Glob("*.dmg").scanSync(out)];
-  console.log(`\n✓ ${dmg.map((f) => path.join(out, f)).join("\n  ") || out}`);
+  const archive = [...new Bun.Glob("*.app.tar.zst").scanSync(out)][0];
+  if (!archive) throw new Error(`no .app.tar.zst from Electrobun in ${out}`);
+  const stage = path.join(DESKTOP, "build", "dmg");
+  await rm(stage, { recursive: true, force: true });
+  await mkdir(stage, { recursive: true });
+  await run(["tar", "-xf", path.join(out, archive), "-C", stage]);
+  const app = path.join(stage, "underleaf.app");
+  await run(["codesign", "--force", "--deep", "--sign", "-", app]);
+  await run(["codesign", "--verify", "--deep", "--strict", app]); // what macOS checks on a download
+  await run(["ln", "-s", "/Applications", path.join(stage, "Applications")]); // drag the app onto it
+  const dmg = path.join(out, "underleaf-mac-arm64.dmg"); // the name underleaf.dev's download button asks for
+  await run(["hdiutil", "create", "-volname", "underleaf", "-srcfolder", stage, "-ov", "-format", "UDZO", dmg]);
+  console.log(`\n✓ ${dmg}`);
 }
